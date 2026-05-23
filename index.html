@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenPomodoro - 스마트 뽀모도르 타이머</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Gothic) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #0f172a; /* 기본 다크 백그라운드 */
+            transition: background-color 0.5s ease, color 0.3s ease;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        /* Circular Progress styling */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden antialiased">
+
+<div class="w-full max-w-5xl mx-auto px-4 py-6 flex-grow flex flex-col justify-start md:justify-center">
+    
+    <!-- Top Navigation / Header -->
+    <header class="flex justify-between items-center mb-8 backdrop-blur-md bg-white/5 border border-white/10 px-6 py-4 rounded-2xl shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="bg-red-500/20 p-2.5 rounded-xl border border-red-500/30 text-red-400 animate-pulse">
+                <i data-lucide="timer" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-xl tracking-tight bg-gradient-to-r from-red-400 via-orange-400 to-amber-300 bg-clip-text text-transparent">ZenPomodoro</h1>
+                <p class="text-xs text-slate-400 hidden sm:block">단순함 속에 깃든 몰입의 힘</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-2">
+            <!-- Stats Button -->
+            <button onclick="openStatsModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 transition-all text-sm font-medium">
+                <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-400"></i>
+                <span class="hidden sm:inline">나의 통계</span>
+            </button>
+            <!-- Settings Button -->
+            <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 transition-all">
+                <i data-lucide="settings" class="w-5 h-5 text-slate-300"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Grid System for responsive layouts -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Timer Controller Block (Left / Center) -->
+        <section class="lg:col-span-7 flex flex-col items-center bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl backdrop-blur-xl relative overflow-hidden">
+            <!-- Ambient Glow Background based on active state -->
+            <div id="ambient-glow" class="absolute -top-40 -left-40 w-80 h-80 rounded-full bg-red-500/10 blur-3xl pointer-events-none transition-all duration-1000"></div>
+            
+            <!-- Mode Selectors -->
+            <div class="flex gap-1.5 bg-slate-950/40 p-1.5 rounded-2xl border border-white/5 w-full max-w-md relative z-10 mb-8">
+                <button id="btn-pomodoro" onclick="switchMode('pomodoro')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 bg-red-500/20 text-red-200 border border-red-500/30">
+                    <i data-lucide="brain" class="w-4 h-4"></i>집중 (25분)
+                </button>
+                <button id="btn-short" onclick="switchMode('short')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200">
+                    <i data-lucide="coffee" class="w-4 h-4"></i>짧은 휴식
+                </button>
+                <button id="btn-long" onclick="switchMode('long')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200">
+                    <i data-lucide="battery-charging" class="w-4 h-4"></i>긴 휴식
+                </button>
+            </div>
+
+            <!-- Circular Progress Timer Visual -->
+            <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center my-4">
+                <svg class="w-full h-full transform" viewBox="0 0 220 220">
+                    <!-- Background Circle -->
+                    <circle cx="110" cy="110" r="95" stroke="rgba(255, 255, 255, 0.04)" stroke-width="10" fill="transparent"></circle>
+                    <!-- Progress Circle -->
+                    <circle id="progress-circle" class="progress-ring__circle transition-all duration-300" cx="110" cy="110" r="95" stroke="#ef4444" stroke-width="10" stroke-linecap="round" fill="transparent" stroke-dasharray="596.9" stroke-dashoffset="0"></circle>
+                </svg>
+                <!-- Central Timer Text inside circle -->
+                <div class="absolute flex flex-col items-center justify-center text-center">
+                    <span id="timer-display" class="text-5xl sm:text-6xl font-black tracking-tighter text-slate-50 tabular-nums select-none drop-shadow-lg">25:00</span>
+                    <span id="active-task-label" class="text-xs text-slate-400 font-medium max-w-[180px] truncate mt-2 px-3 py-1 bg-white/5 rounded-full border border-white/5">선택된 작업 없음</span>
+                </div>
+            </div>
+
+            <!-- Controls Play/Pause, Skip, Reset -->
+            <div class="flex items-center gap-6 mt-8 relative z-10 w-full justify-center">
+                <!-- Reset Button -->
+                <button onclick="resetTimer()" class="p-4 rounded-2xl bg-white/5 hover:bg-slate-800 text-slate-400 hover:text-slate-100 border border-white/5 hover:border-white/10 transition-all transform active:scale-95" title="다시 시작">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                </button>
+                <!-- Play/Pause Button -->
+                <button id="btn-play-pause" onclick="toggleTimer()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-bold text-lg shadow-lg shadow-red-500/20 hover:shadow-red-500/35 transition-all transform active:scale-95 flex items-center gap-2">
+                    <i id="play-icon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+                    <span id="play-text">집중 시작</span>
+                </button>
+                <!-- Skip Button -->
+                <button onclick="skipTimer()" class="p-4 rounded-2xl bg-white/5 hover:bg-slate-800 text-slate-400 hover:text-slate-100 border border-white/5 hover:border-white/10 transition-all transform active:scale-95" title="건너뛰기">
+                    <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Focus Aids Section (Right Column) -->
+        <section class="lg:col-span-5 flex flex-col gap-6 w-full">
+            
+            <!-- Ambient sound generator -->
+            <div class="bg-white/5 border border-white/10 rounded-3xl p-6 shadow-xl backdrop-blur-xl">
+                <h3 class="font-bold text-lg text-slate-200 mb-4 flex items-center gap-2">
+                    <i data-lucide="music" class="w-5 h-5 text-indigo-400"></i>집중용 백색소음
+                </h3>
+                
+                <div class="space-y-4">
+                    <!-- Noise Track 1: Brown Noise -->
+                    <div class="flex flex-col gap-2 p-3.5 bg-slate-950/20 rounded-2xl border border-white/5">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2.5">
+                                <span class="p-2 rounded-xl bg-orange-500/10 text-orange-400">
+                                    <i data-lucide="wind" class="w-4 h-4"></i>
+                                </span>
+                                <div>
+                                    <h4 class="text-sm font-semibold">브라운 노이즈</h4>
+                                    <p class="text-xs text-slate-400">따뜻하고 깊은 주파수의 수면/집중 유도음</p>
+                                </div>
+                            </div>
+                            <button onclick="toggleAmbientSound('brown')" id="btn-sound-brown" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-all">
+                                <i data-lucide="play" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div id="vol-container-brown" class="hidden flex items-center gap-2 mt-2">
+                            <i data-lucide="volume-1" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <input type="range" min="0" max="1" step="0.05" value="0.5" oninput="setAmbientVolume('brown', this.value)" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-orange-500">
+                        </div>
+                    </div>
+
+                    <!-- Noise Track 2: Cozy Rain Sound -->
+                    <div class="flex flex-col gap-2 p-3.5 bg-slate-950/20 rounded-2xl border border-white/5">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2.5">
+                                <span class="p-2 rounded-xl bg-blue-500/10 text-blue-400">
+                                    <i data-lucide="cloud-rain" class="w-4 h-4"></i>
+                                </span>
+                                <div>
+                                    <h4 class="text-sm font-semibold">창가 빗소리</h4>
+                                    <p class="text-xs text-slate-400">마음을 한결 진정시켜주는 합성 빗소리 효과</p>
+                                </div>
+                            </div>
+                            <button onclick="toggleAmbientSound('rain')" id="btn-sound-rain" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-all">
+                                <i data-lucide="play" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div id="vol-container-rain" class="hidden flex items-center gap-2 mt-2">
+                            <i data-lucide="volume-1" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <input type="range" min="0" max="1" step="0.05" value="0.4" oninput="setAmbientVolume('rain', this.value)" class="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Task List Box -->
+            <div class="bg-white/5 border border-white/10 rounded-3xl p-6 shadow-xl backdrop-blur-xl flex-grow flex flex-col min-h-[300px]">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-lg text-slate-200 flex items-center gap-2">
+                        <i data-lucide="check-square" class="w-5 h-5 text-teal-400"></i>오늘 할 일
+                    </h3>
+                    <span id="task-count" class="text-xs bg-slate-800 text-slate-400 font-bold px-2 py-1 rounded-lg">완료 0 / 0</span>
+                </div>
+
+                <!-- Simple Task Form -->
+                <form onsubmit="addTask(event)" class="flex gap-2 mb-4">
+                    <input type="text" id="task-input" placeholder="어떤 일에 집중하실 건가요?" class="flex-grow px-4 py-2.5 rounded-xl bg-slate-950/40 border border-white/10 hover:border-white/20 focus:border-red-500/50 outline-none text-sm transition-all text-slate-200 placeholder-slate-500" required>
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-slate-200 transition-all font-semibold flex items-center gap-1.5 text-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i>추가
+                    </button>
+                </form>
+
+                <!-- Tasks Listing Container -->
+                <div id="task-list" class="space-y-2 max-h-56 overflow-y-auto pr-1 flex-grow">
+                    <!-- Loaded dynamically via script -->
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Modal: Statistics -->
+<div id="modal-stats" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden opacity-0 transition-all duration-300">
+    <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl relative transform scale-95 transition-all duration-300">
+        <button onclick="closeStatsModal()" class="absolute top-4 right-4 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-100 transition-all">
+            <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <h3 class="text-xl font-extrabold text-slate-100 mb-6 flex items-center gap-2">
+            <i data-lucide="trophy" class="text-yellow-400 w-5 h-5"></i>생산성 대시보드
+        </h3>
+        
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/5 flex flex-col justify-between">
+                <span class="text-xs text-slate-400 font-medium">총 집중한 시간</span>
+                <span id="stats-total-time" class="text-2xl font-black text-emerald-400 mt-1">0 분</span>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-white/5 flex flex-col justify-between">
+                <span class="text-xs text-slate-400 font-medium">완료한 뽀모도르</span>
+                <span id="stats-pomos" class="text-2xl font-black text-red-400 mt-1">0 회</span>
+            </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/5 mb-6">
+            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">오늘의 몰입 기록</h4>
+            <div class="flex items-center gap-2">
+                <div class="flex-grow bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                    <div id="stats-progress-bar" class="bg-gradient-to-r from-emerald-400 to-teal-500 h-full w-0 transition-all duration-500"></div>
+                </div>
+                <span id="stats-goal-text" class="text-xs font-bold text-slate-300">0/4 세션</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">일일 권장 목표는 4번의 집중 주기(100분)입니다.</p>
+        </div>
+
+        <button onclick="resetStats()" class="w-full py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-semibold text-sm transition-all border border-rose-500/20">
+            기록 초기화
+        </button>
+    </div>
+</div>
+
+<!-- Modal: Settings -->
+<div id="modal-settings" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden opacity-0 transition-all duration-300">
+    <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl relative transform scale-95 transition-all duration-300">
+        <button onclick="closeSettingsModal()" class="absolute top-4 right-4 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-100 transition-all">
+            <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <h3 class="text-xl font-extrabold text-slate-100 mb-6 flex items-center gap-2">
+            <i data-lucide="sliders" class="text-indigo-400 w-5 h-5"></i>타이머 세부 설정
+        </h3>
+
+        <div class="space-y-4 mb-6">
+            <div>
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">집중 시간 (분)</label>
+                <input type="number" id="set-pomo-time" min="1" max="99" class="w-full px-4 py-2.5 rounded-xl bg-slate-950/40 border border-white/10 text-slate-200 focus:outline-none focus:border-red-500/50">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">짧은 휴식 시간 (분)</label>
+                <input type="number" id="set-short-time" min="1" max="99" class="w-full px-4 py-2.5 rounded-xl bg-slate-950/40 border border-white/10 text-slate-200 focus:outline-none focus:border-emerald-500/50">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">긴 휴식 시간 (분)</label>
+                <input type="number" id="set-long-time" min="1" max="99" class="w-full px-4 py-2.5 rounded-xl bg-slate-950/40 border border-white/10 text-slate-200 focus:outline-none focus:border-blue-500/50">
+            </div>
+            
+            <hr class="border-white/5 my-4">
+
+            <!-- Toggle: Auto Start -->
+            <div class="flex items-center justify-between">
+                <div>
+                    <h4 class="text-sm font-semibold text-slate-200">자동 세션 시작</h4>
+                    <p class="text-xs text-slate-400">하나의 세션이 끝나면 자동으로 다음 단계 진행</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="set-auto-start" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500 peer-checked:after:bg-white"></div>
+                </label>
+            </div>
+        </div>
+
+        <button onclick="saveSettings()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-bold text-sm shadow-lg shadow-red-500/10 transition-all transform active:scale-95">
+            설정 변경 사항 저장
+        </button>
+    </div>
+</div>
+
+<!-- Custom Toasts Container -->
+<div id="toast-container" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2 max-w-sm w-full"></div>
+
+<!-- Footer Info -->
+<footer class="w-full max-w-5xl mx-auto px-4 py-6 text-center text-xs text-slate-500 border-t border-white/5 mt-8">
+    <p>© 2026 ZenPomodoro. All rights reserved.</p>
+    <p class="mt-1">수동 재생되는 사운드는 브라우저 보안에 의해 사용자가 상호작용한 후에 완벽하게 재생될 수 있습니다.</p>
+</footer>
+
+<script>
+    // App Configurations & States
+    let config = {
+        pomodoro: 25,
+        short: 5,
+        long: 15,
+        autoStart: false
+    };
+
+    let timerState = {
+        mode: 'pomodoro', // 'pomodoro', 'short', 'long'
+        timeLeft: 25 * 60, // in seconds
+        totalDuration: 25 * 60,
+        isRunning: false,
+        intervalId: null,
+        activeTaskId: null
+    };
+
+    let stats = {
+        totalFocusMinutes: 0,
+        completedPomodoros: 0,
+        dailyGoal: 4
+    };
+
+    let tasks = [];
+
+    // Web Audio Synthesizers for Ambient Sounds
+    let audioContext = null;
+    let synthNodes = {
+        brown: null,
+        rain: null
+    };
+    let gainNodes = {
+        brown: null,
+        rain: null
+    };
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+        // Load data from LocalStorage
+        loadLocalStorage();
+        
+        // Initial SVG setup
+        updateProgressRing();
+        updateTimerDisplay();
+        
+        // Render UI
+        renderTasks();
+        updateStatsUI();
+        
+        // Initialize Lucide Icons
+        lucide.createIcons();
+    });
+
+    // Load configurations and tasks
+    function loadLocalStorage() {
+        const savedConfig = localStorage.getItem('zenpomo_config');
+        if (savedConfig) {
+            config = JSON.parse(savedConfig);
+        }
+        
+        const savedStats = localStorage.getItem('zenpomo_stats');
+        if (savedStats) {
+            stats = JSON.parse(savedStats);
+        }
+
+        const savedTasks = localStorage.getItem('zenpomo_tasks');
+        if (savedTasks) {
+            tasks = JSON.parse(savedTasks);
+        }
+
+        // Apply config to state
+        timerState.timeLeft = config[timerState.mode] * 60;
+        timerState.totalDuration = config[timerState.mode] * 60;
+    }
+
+    // Save states
+    function saveData() {
+        localStorage.setItem('zenpomo_config', JSON.stringify(config));
+        localStorage.setItem('zenpomo_stats', JSON.stringify(stats));
+        localStorage.setItem('zenpomo_tasks', JSON.stringify(tasks));
+    }
+
+    // Web Audio API Sound System
+    function getAudioContext() {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+        return audioContext;
+    }
+
+    // Play Bell Sound Synthesizer (for timer completion)
+    function playChimeSound() {
+        try {
+            const ctx = getAudioContext();
+            const now = ctx.currentTime;
+            
+            // Crystal clear digital chime synth
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(880, now); // A5
+            osc1.frequency.exponentialRampToValueAtTime(1320, now + 0.1); // Harmonic A5 -> E6
+            
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(440, now); // A4
+            
+            gainNode.gain.setValueAtTime(0.3, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+
+            osc1.connect(gainNode);
+            osc2.connect(gainNode);
+            gainNode.connect(ctx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 1.3);
+            osc2.stop(now + 1.3);
+        } catch (error) {
+            console.error('Audio synthesizer error:', error);
+        }
+    }
+
+    // Generate Synthesized White/Brown Noise on-the-fly
+    function playBrownNoiseNode() {
+        const ctx = getAudioContext();
+        const bufferSize = 10 * ctx.sampleRate;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            // Brownian filter logic
+            output[i] = (lastOut + (0.02 * white)) / 1.02;
+            lastOut = output[i];
+            output[i] *= 3.5; // Gain compensation
+        }
+
+        const source = ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+        source.loop = true;
+        return source;
+    }
+
+    // Generate Rain soundscape synthesizer (No external sound files used)
+    function playRainNoiseNode() {
+        const ctx = getAudioContext();
+        const bufferSize = 2 * ctx.sampleRate;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        
+        // Rain is filtered white noise with randomized high-freq bursts
+        for (let i = 0; i < bufferSize; i++) {
+            let white = Math.random() * 2 - 1;
+            output[i] = white * 0.15;
+        }
+
+        // Apply basic lowpass filter simulation in sequence
+        const source = ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+        source.loop = true;
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 1200;
+
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 800;
+        bandpass.Q.value = 0.5;
+
+        source.connect(lowpass);
+        lowpass.connect(bandpass);
+
+        return { source, endNode: bandpass };
+    }
+
+    // Ambient Player Toggles
+    function toggleAmbientSound(soundType) {
+        try {
+            const ctx = getAudioContext();
+            const btn = document.getElementById(`btn-sound-${soundType}`);
+            const volContainer = document.getElementById(`vol-container-${soundType}`);
+
+            if (synthNodes[soundType]) {
+                // Currently playing, let's stop
+                synthNodes[soundType].stop();
+                synthNodes[soundType] = null;
+                btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i>`;
+                volContainer.classList.add('hidden');
+                lucide.createIcons();
+                showToast("백색소음 정지됨", "info");
+            } else {
+                // Initialize nodes
+                gainNodes[soundType] = ctx.createGain();
+                
+                let sourceNode;
+                if (soundType === 'brown') {
+                    sourceNode = playBrownNoiseNode();
+                    sourceNode.connect(gainNodes[soundType]);
+                    gainNodes[soundType].gain.value = 0.5;
+                } else if (soundType === 'rain') {
+                    const rainObj = playRainNoiseNode();
+                    sourceNode = rainObj.source;
+                    rainObj.endNode.connect(gainNodes[soundType]);
+                    gainNodes[soundType].gain.value = 0.4 * 3.5; // Compensate for filter attenuation
+                }
+
+                gainNodes[soundType].connect(ctx.destination);
+                sourceNode.start(0);
+                
+                synthNodes[soundType] = sourceNode;
+                btn.innerHTML = `<i data-lucide="square" class="w-4 h-4 text-rose-400"></i>`;
+                volContainer.classList.remove('hidden');
+                lucide.createIcons();
+                showToast(`${soundType === 'brown' ? '브라운 노이즈' : '창가 빗소리'} 재생 중`, "success");
+            }
+        } catch (e) {
+            console.error("Audio playback error:", e);
+            showToast("사운드 엔진 로드에 실패했습니다. 사용자의 상호작용이 선행되어야 합니다.", "warning");
+        }
+    }
+
+    function setAmbientVolume(soundType, val) {
+        if (gainNodes[soundType]) {
+            // Smoothly change volume
+            gainNodes[soundType].gain.setValueAtTime(parseFloat(val), getAudioContext().currentTime);
+        }
+    }
+
+    // Switching focus/break modes
+    function switchMode(newMode) {
+        if (timerState.isRunning) {
+            if (!confirm("진행 중인 집중 타이머가 정지됩니다. 모드를 전환하시겠습니까?")) {
+                return;
+            }
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+        }
+
+        timerState.mode = newMode;
+        timerState.timeLeft = config[newMode] * 60;
+        timerState.totalDuration = config[newMode] * 60;
+
+        // UI Updates for Mode Tabs
+        const btnPomo = document.getElementById('btn-pomodoro');
+        const btnShort = document.getElementById('btn-short');
+        const btnLong = document.getElementById('btn-long');
+        const playBtn = document.getElementById('btn-play-pause');
+        const ambientGlow = document.getElementById('ambient-glow');
+        const progressCircle = document.getElementById('progress-circle');
+
+        // Reset styling class
+        [btnPomo, btnShort, btnLong].forEach(btn => {
+            btn.className = "flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200";
+        });
+
+        if (newMode === 'pomodoro') {
+            btnPomo.className = "flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 bg-red-500/20 text-red-200 border border-red-500/30";
+            playBtn.className = "px-8 py-4 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-bold text-lg shadow-lg shadow-red-500/20 hover:shadow-red-500/35 transition-all transform active:scale-95 flex items-center gap-2";
+            ambientGlow.className = "absolute -top-40 -left-40 w-80 h-80 rounded-full bg-red-500/10 blur-3xl pointer-events-none transition-all duration-1000";
+            progressCircle.setAttribute('stroke', '#ef4444');
+            document.getElementById('play-text').innerText = "집중 시작";
+        } else if (newMode === 'short') {
+            btnShort.className = "flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-200 border border-emerald-500/30";
+            playBtn.className = "px-8 py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-lg shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/35 transition-all transform active:scale-95 flex items-center gap-2";
+            ambientGlow.className = "absolute -top-40 -left-40 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none transition-all duration-1000";
+            progressCircle.setAttribute('stroke', '#10b981');
+            document.getElementById('play-text').innerText = "휴식 시작";
+        } else {
+            btnLong.className = "flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-1.5 bg-blue-500/20 text-blue-200 border border-blue-500/30";
+            playBtn.className = "px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-bold text-lg shadow-lg shadow-blue-500/20 hover:shadow-blue-500/35 transition-all transform active:scale-95 flex items-center gap-2";
+            ambientGlow.className = "absolute -top-40 -left-40 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none transition-all duration-1000";
+            progressCircle.setAttribute('stroke', '#3b82f6');
+            document.getElementById('play-text').innerText = "긴 휴식 시작";
+        }
+
+        updatePlayPauseButtonUI();
+        updateTimerDisplay();
+        updateProgressRing();
+    }
+
+    // Play/Pause toggler
+    function toggleTimer() {
+        if (timerState.isRunning) {
+            // Pause
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+            showToast("타이머가 일시정지되었습니다.", "info");
+        } else {
+            // Start
+            getAudioContext(); // Resume audio element context
+            timerState.isRunning = true;
+            timerState.intervalId = setInterval(runTimerStep, 1000);
+            showToast("타이머가 시작되었습니다.", "success");
+        }
+        updatePlayPauseButtonUI();
+    }
+
+    // Skip current mode
+    function skipTimer() {
+        if (!confirm("현재 세션을 건너뛰겠습니까?")) return;
+        
+        if (timerState.isRunning) {
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+        }
+        
+        handleSessionEnd(true); // skips silently, records zero stats
+    }
+
+    // Reset current mode timer
+    function resetTimer() {
+        if (timerState.isRunning) {
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+        }
+        timerState.timeLeft = config[timerState.mode] * 60;
+        updatePlayPauseButtonUI();
+        updateTimerDisplay();
+        updateProgressRing();
+        showToast("타이머가 초기화되었습니다.", "info");
+    }
+
+    // Executed every second
+    function runTimerStep() {
+        if (timerState.timeLeft > 0) {
+            timerState.timeLeft--;
+            updateTimerDisplay();
+            updateProgressRing();
+        } else {
+            clearInterval(timerState.intervalId);
+            timerState.isRunning = false;
+            handleSessionEnd(false);
+        }
+    }
+
+    // Session completion handler
+    function handleSessionEnd(skipped = false) {
+        // Trigger sound notification
+        if (!skipped) {
+            playChimeSound();
+        }
+
+        if (!skipped && timerState.mode === 'pomodoro') {
+            // Award statistics
+            const minsAwarded = config.pomodoro;
+            stats.totalFocusMinutes += minsAwarded;
+            stats.completedPomodoros++;
+            
+            // Advance active task pomodoros if present
+            if (timerState.activeTaskId !== null) {
+                const task = tasks.find(t => t.id === timerState.activeTaskId);
+                if (task) {
+                    task.completedSessions++;
+                }
+            }
+
+            saveData();
+            updateStatsUI();
+            renderTasks();
+            showToast(`훌륭합니다! ${minsAwarded}분간의 몰입 세션을 끝마쳤습니다 🎉`, "success");
+        } else if (!skipped) {
+            showToast("달콤한 휴식이 종료되었습니다. 다시 몰입해 볼까요? 💪", "success");
+        }
+
+        // Logic to jump into next cycle
+        let nextMode = 'pomodoro';
+        if (timerState.mode === 'pomodoro') {
+            // If completed pomodoro, suggest short break, or long break if multiple of 4
+            nextMode = (stats.completedPomodoros % 4 === 0 && stats.completedPomodoros > 0) ? 'long' : 'short';
+        } else {
+            nextMode = 'pomodoro';
+        }
+
+        switchMode(nextMode);
+
+        // Auto start if enabled
+        if (config.autoStart) {
+            setTimeout(() => {
+                toggleTimer();
+            }, 1000);
+        }
+    }
+
+    // Update display time values
+    function updateTimerDisplay() {
+        const mins = Math.floor(timerState.timeLeft / 60);
+        const secs = timerState.timeLeft % 60;
+        const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        
+        document.getElementById('timer-display').innerText = formatted;
+        
+        // Tab Title tracking
+        let prefix = "ZenPomo";
+        if (timerState.mode === 'pomodoro') prefix = "🔴 집중 중";
+        else if (timerState.mode === 'short') prefix = "🟢 짧은 휴식";
+        else prefix = "🔵 긴 휴식";
+
+        document.title = `${formatted} | ${prefix}`;
+    }
+
+    // Update the circular visual indicator
+    function updateProgressRing() {
+        const circle = document.getElementById('progress-circle');
+        const radius = circle.r.baseVal.value;
+        const circumference = radius * 2 * Math.PI;
+        
+        const percent = timerState.timeLeft / timerState.totalDuration;
+        const offset = circumference - (percent * circumference);
+        
+        circle.style.strokeDasharray = `${circumference} ${circumference}`;
+        circle.style.strokeDashoffset = offset;
+    }
+
+    // Sync button labels
+    function updatePlayPauseButtonUI() {
+        const playIcon = document.getElementById('play-icon');
+        const playText = document.getElementById('play-text');
+        
+        if (timerState.isRunning) {
+            playIcon.setAttribute('data-lucide', 'pause');
+            playText.innerText = "일시 정지";
+        } else {
+            playIcon.setAttribute('data-lucide', 'play');
+            
+            if (timerState.mode === 'pomodoro') playText.innerText = "집중 시작";
+            else if (timerState.mode === 'short') playText.innerText = "휴식 시작";
+            else playText.innerText = "긴 휴식 시작";
+        }
+        lucide.createIcons();
+    }
+
+    // Tasks: Rendering List
+    function renderTasks() {
+        const container = document.getElementById('task-list');
+        const countLabel = document.getElementById('task-count');
+        
+        container.innerHTML = '';
+        
+        if (tasks.length === 0) {
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center py-12 text-slate-500">
+                    <i data-lucide="inbox" class="w-8 h-8 mb-2 stroke-1"></i>
+                    <p class="text-xs">등록된 할 일이 없습니다.</p>
+                </div>
+            `;
+            countLabel.innerText = "완료 0 / 0";
+            lucide.createIcons();
+            return;
+        }
+
+        const completedCount = tasks.filter(t => t.completed).length;
+        countLabel.innerText = `완료 ${completedCount} / ${tasks.length}`;
+
+        tasks.forEach(task => {
+            const taskEl = document.createElement('div');
+            
+            // Highlight if active focused task
+            const isActive = timerState.activeTaskId === task.id;
+            const activeBorderClass = isActive 
+                ? 'border-red-500/40 bg-red-500/5' 
+                : 'border-white/5 bg-slate-950/20 hover:border-white/10';
+
+            taskEl.className = `flex items-center justify-between p-3 rounded-2xl border transition-all ${activeBorderClass}`;
+            
+            taskEl.innerHTML = `
+                <div class="flex items-center gap-3 flex-grow min-w-0">
+                    <button onclick="toggleTaskComplete(${task.id})" class="p-1.5 rounded-lg transition-all ${task.completed ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/5 text-slate-500 hover:text-slate-300'}">
+                        <i data-lucide="${task.completed ? 'check-circle' : 'circle'}" class="w-4 h-4"></i>
+                    </button>
+                    <div onclick="selectActiveTask(${task.id})" class="cursor-pointer flex-grow min-w-0 text-left">
+                        <p class="text-sm font-semibold truncate ${task.completed ? 'line-through text-slate-500' : 'text-slate-200'}">${task.title}</p>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <span class="text-[10px] text-slate-400 flex items-center gap-1">
+                                <i data-lucide="history" class="w-3 h-3 text-red-400"></i>뽀모도르 ${task.completedSessions}회
+                            </span>
+                            ${isActive ? '<span class="text-[10px] text-red-400 font-bold">집중 진행중</span>' : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button onclick="deleteTask(${task.id})" class="p-2 rounded-lg bg-transparent hover:bg-white/5 text-slate-500 hover:text-rose-400 transition-all">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(taskEl);
+        });
+
+        // Update active task label above timer
+        const activeTask = tasks.find(t => t.id === timerState.activeTaskId);
+        const label = document.getElementById('active-task-label');
+        if (activeTask) {
+            label.innerText = `집중: ${activeTask.title}`;
+            label.className = "text-xs text-red-300 font-medium max-w-[180px] truncate mt-2 px-3 py-1 bg-red-500/10 rounded-full border border-red-500/20";
+        } else {
+            label.innerText = "선택된 작업 없음";
+            label.className = "text-xs text-slate-400 font-medium max-w-[180px] truncate mt-2 px-3 py-1 bg-white/5 rounded-full border border-white/5";
+        }
+
+        lucide.createIcons();
+    }
+
+    // Add new task
+    function addTask(e) {
+        e.preventDefault();
+        const input = document.getElementById('task-input');
+        const title = input.value.trim();
+        
+        if (!title) return;
+
+        const newTask = {
+            id: Date.now(),
+            title: title,
+            completed: false,
+            completedSessions: 0
+        };
+
+        tasks.push(newTask);
+        input.value = '';
+        
+        // Auto-select the newly added task if none is active
+        if (timerState.activeTaskId === null) {
+            timerState.activeTaskId = newTask.id;
+        }
+
+        saveData();
+        renderTasks();
+        showToast("할 일이 추가되었습니다.", "success");
+    }
+
+    // Toggle tasks complete
+    function toggleTaskComplete(id) {
+        tasks = tasks.map(task => {
+            if (task.id === id) {
+                const updatedState = !task.completed;
+                // If completing, and it was the active task, clear active task
+                if (updatedState && timerState.activeTaskId === id) {
+                    timerState.activeTaskId = null;
+                }
+                return { ...task, completed: updatedState };
+            }
+            return task;
+        });
+        saveData();
+        renderTasks();
+        showToast("작업 상태가 변경되었습니다.", "info");
+    }
+
+    // Select active task to bind
+    function selectActiveTask(id) {
+        const clickedTask = tasks.find(t => t.id === id);
+        if (clickedTask && clickedTask.completed) return; // ignore if finished
+
+        timerState.activeTaskId = (timerState.activeTaskId === id) ? null : id;
+        renderTasks();
+        
+        if (timerState.activeTaskId !== null) {
+            showToast(`집중 작업이 '${clickedTask.title}'(으)로 지정되었습니다.`, "success");
+        }
+    }
+
+    // Delete a task
+    function deleteTask(id) {
+        if (timerState.activeTaskId === id) {
+            timerState.activeTaskId = null;
+        }
+        tasks = tasks.filter(task => task.id !== id);
+        saveData();
+        renderTasks();
+        showToast("작업이 삭제되었습니다.", "info");
+    }
+
+    // Statistics Modal logic
+    function openStatsModal() {
+        const m = document.getElementById('modal-stats');
+        m.classList.remove('hidden');
+        setTimeout(() => {
+            m.classList.remove('opacity-0');
+            m.children[0].classList.remove('scale-95');
+        }, 50);
+        updateStatsUI();
+    }
+
+    function closeStatsModal() {
+        const m = document.getElementById('modal-stats');
+        m.classList.add('opacity-0');
+        m.children[0].classList.add('scale-95');
+        setTimeout(() => m.classList.add('hidden'), 300);
+    }
+
+    function updateStatsUI() {
+        document.getElementById('stats-total-time').innerText = `${stats.totalFocusMinutes} 분`;
+        document.getElementById('stats-pomos').innerText = `${stats.completedPomodoros} 회`;
+        
+        const sessionsToday = stats.completedPomodoros;
+        const barWidth = Math.min((sessionsToday / stats.dailyGoal) * 100, 100);
+        
+        document.getElementById('stats-progress-bar').style.width = `${barWidth}%`;
+        document.getElementById('stats-goal-text').innerText = `${sessionsToday}/${stats.dailyGoal} 세션`;
+    }
+
+    function resetStats() {
+        if (!confirm("모든 집중 통계 기록이 초기화됩니다. 계속하시겠습니까?")) return;
+        stats.totalFocusMinutes = 0;
+        stats.completedPomodoros = 0;
+        saveData();
+        updateStatsUI();
+        showToast("모든 기록이 깨끗하게 지워졌습니다.", "info");
+    }
+
+    // Settings Modal logic
+    function openSettingsModal() {
+        document.getElementById('set-pomo-time').value = config.pomodoro;
+        document.getElementById('set-short-time').value = config.short;
+        document.getElementById('set-long-time').value = config.long;
+        document.getElementById('set-auto-start').checked = config.autoStart;
+
+        const m = document.getElementById('modal-settings');
+        m.classList.remove('hidden');
+        setTimeout(() => {
+            m.classList.remove('opacity-0');
+            m.children[0].classList.remove('scale-95');
+        }, 50);
+    }
+
+    function closeSettingsModal() {
+        const m = document.getElementById('modal-settings');
+        m.classList.add('opacity-0');
+        m.children[0].classList.add('scale-95');
+        setTimeout(() => m.classList.add('hidden'), 300);
+    }
+
+    function saveSettings() {
+        const pVal = parseInt(document.getElementById('set-pomo-time').value);
+        const sVal = parseInt(document.getElementById('set-short-time').value);
+        const lVal = parseInt(document.getElementById('set-long-time').value);
+        const autoVal = document.getElementById('set-auto-start').checked;
+
+        if (isNaN(pVal) || pVal < 1 || isNaN(sVal) || sVal < 1 || isNaN(lVal) || lVal < 1) {
+            showToast("모든 시간 설정 값은 1분 이상이어야 합니다.", "warning");
+            return;
+        }
+
+        config.pomodoro = pVal;
+        config.short = sVal;
+        config.long = lVal;
+        config.autoStart = autoVal;
+
+        saveData();
+        
+        // Apply settings changes to active screen
+        timerState.timeLeft = config[timerState.mode] * 60;
+        timerState.totalDuration = config[timerState.mode] * 60;
+        
+        // Quick visual updates
+        updateTimerDisplay();
+        updateProgressRing();
+        updatePlayPauseButtonUI();
+
+        // Trigger switchMode styling reset safely
+        switchMode(timerState.mode);
+
+        closeSettingsModal();
+        showToast("설정 정보가 안전하게 저장되었습니다.", "success");
+    }
+
+    // Premium custom notification system
+    function showToast(message, type = "info") {
+        const container = document.getElementById('toast-container');
+        
+        const toast = document.createElement('div');
+        toast.className = "flex items-center gap-3 p-4 rounded-2xl bg-slate-900/95 border border-white/10 shadow-2xl backdrop-blur-md transform translate-y-2 opacity-0 transition-all duration-300 pointer-events-auto";
+        
+        let colorClass = "text-blue-400";
+        let iconName = "info";
+        
+        if (type === "success") {
+            colorClass = "text-emerald-400";
+            iconName = "check-circle";
+        } else if (type === "warning") {
+            colorClass = "text-amber-400";
+            iconName = "alert-triangle";
+        }
+        
+        toast.innerHTML = `
+            <span class="${colorClass} flex-shrink-0">
+                <i data-lucide="${iconName}" class="w-5 h-5"></i>
+            </span>
+            <p class="text-sm font-semibold text-slate-200 flex-grow leading-relaxed">${message}</p>
+        `;
+        
+        container.appendChild(toast);
+        lucide.createIcons();
+
+        // Animate in
+        setTimeout(() => {
+            toast.classList.remove('translate-y-2', 'opacity-0');
+        }, 10);
+
+        // Animate out
+        setTimeout(() => {
+            toast.classList.add('opacity-0', 'translate-y-[-10px]');
+            setTimeout(() => {
+                toast.remove();
+            }, 300);
+        }, 3500);
+    }
+</script>
+</body>
+</html>
